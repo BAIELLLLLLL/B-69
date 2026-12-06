@@ -6,6 +6,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
+from common.validators import validate_user_age
 
 from common.permissions import IsAnonymous, IsOwner, CanEdit
 
@@ -78,12 +79,15 @@ class ProductListCreateAPIView(ListCreateAPIView):
     permission_classes = [IsOwner | IsAnonymous]
 
     def post(self, request, *args, **kwargs):
+        validate_user_age(request.auth)
+
         email = request.auth.get("email")
         print(email)
+
         serializer = ProductValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Get validated data
+# Get validated data
         title = serializer.validated_data.get("title")
         description = serializer.validated_data.get("description")
         price = serializer.validated_data.get("price")

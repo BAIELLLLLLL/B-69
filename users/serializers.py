@@ -5,12 +5,17 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import ConfirmationCode, CustomUser
 
 
+class OAuthCodeSerializer(serializers.Serializer):
+    code = serializers.CharField()
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
         token["email"] = user.email
         token["is_active"] = user.is_active
+        token["birthdate"] = user.birthdate.isoformat() if user.birthdate else None
         return token
 
 
@@ -24,11 +29,12 @@ class AuthValidateSerializer(UserBaseSerializer):
 
 
 class RegisterValidateSerializer(UserBaseSerializer):
+    birthdate = serializers.DateField(required=True)
+
     def validate_email(self, email):
-        try:
-            CustomUser.objects.get(email=email)
-        except CustomUser.DoesNotExist:
-            return email
+        if CustomUser.objects.filter(email=email).exists():
+            raise ValidationError("User уже существует!")
+        return email
         raise ValidationError("User уже существует!")
 
 
