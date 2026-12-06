@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 from common.validators import validate_user_age
 
-from common.permissions import IsAnonymous, IsOwner, CanEdit
+from common.permissions import IsAnonymous, IsOwner, IsModerator, CanEdit
 
 from .models import Category, Product, Review
 from .serializers import (
@@ -76,7 +76,7 @@ class ProductListCreateAPIView(ListCreateAPIView):
     queryset = Product.objects.select_related("category").all()
     serializer_class = ProductSerializer
     pagination_class = CustomPagination
-    permission_classes = [IsOwner | IsAnonymous]
+    permission_classes = [IsOwner | IsAnonymous | IsModerator]
 
     def post(self, request, *args, **kwargs):
         validate_user_age(request.auth)
@@ -111,7 +111,7 @@ class ProductDetailAPIView(RetrieveUpdateDestroyAPIView):
     queryset = Product.objects.select_related("category").all()
     serializer_class = ProductSerializer
     lookup_field = "id"
-    permission_classes = [(IsOwner & CanEdit) | IsAnonymous]
+    permission_classes = [(IsOwner & CanEdit) | IsAnonymous | IsModerator]
 
     def put(self, request, *args, **kwargs):
         product = self.get_object()
