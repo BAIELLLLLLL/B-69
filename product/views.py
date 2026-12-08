@@ -10,7 +10,6 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
-
 from common.validators import validate_user_age
 from common.permissions import IsAnonymous, IsOwner, CanEdit, IsModerator
 
