@@ -1,14 +1,18 @@
+
 from collections import OrderedDict
 
 from rest_framework import status
-from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import (
+    ListCreateAPIView,
+    RetrieveUpdateDestroyAPIView,
+)
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
-from common.validators import validate_user_age
 
-from common.permissions import IsAnonymous, IsOwner, CanEdit
+from common.validators import validate_user_age
+from common.permissions import IsAnonymous, IsOwner, CanEdit, IsModerator
 
 from .models import Category, Product, Review
 from .serializers import (
@@ -51,8 +55,10 @@ class CategoryListCreateAPIView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         category = Category.objects.create(**serializer.validated_data)
+
         return Response(
-            data=CategorySerializer(category).data, status=status.HTTP_201_CREATED
+            data=CategorySerializer(category).data,
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -63,6 +69,7 @@ class CategoryDetailAPIView(RetrieveUpdateDestroyAPIView):
 
     def put(self, request, *args, **kwargs):
         instance = self.get_object()
+
         serializer = CategoryValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -76,34 +83,35 @@ class ProductListCreateAPIView(ListCreateAPIView):
     queryset = Product.objects.select_related("category").all()
     serializer_class = ProductSerializer
     pagination_class = CustomPagination
-    permission_classes = [IsOwner | IsAnonymous]
+    permission_classes = [IsOwner | IsAnonymous | IsModerator]
 
     def post(self, request, *args, **kwargs):
+
+        # Запрещаем модератору создавать товары
+        if request.user.is_authenticated and request.user.is_staff:
+            return Response(
+                {"detail": "Модератор не может создавать товары."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Проверяем возраст пользователя
         validate_user_age(request.auth)
 
-        email = request.auth.get("email")
-        print(email)
-
+        # Проверяем данные
         serializer = ProductValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-# Get validated data
-        title = serializer.validated_data.get("title")
-        description = serializer.validated_data.get("description")
-        price = serializer.validated_data.get("price")
-        category = serializer.validated_data.get("category")
-
-        # Create product
         product = Product.objects.create(
-            title=title,
-            description=description,
-            price=price,
-            category=category,
+            title=serializer.validated_data.get("title"),
+            description=serializer.validated_data.get("description"),
+            price=serializer.validated_data.get("price"),
+            category=serializer.validated_data.get("category"),
             owner=request.user,
         )
 
         return Response(
-            data=ProductSerializer(product).data, status=status.HTTP_201_CREATED
+            data=ProductSerializer(product).data,
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -111,10 +119,13 @@ class ProductDetailAPIView(RetrieveUpdateDestroyAPIView):
     queryset = Product.objects.select_related("category").all()
     serializer_class = ProductSerializer
     lookup_field = "id"
-    permission_classes = [(IsOwner & CanEdit) | IsAnonymous]
+    permission_classes = [
+        (IsOwner & CanEdit) | IsAnonymous | IsModerator
+    ]
 
     def put(self, request, *args, **kwargs):
         product = self.get_object()
+
         serializer = ProductValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -137,20 +148,20 @@ class ReviewViewSet(ModelViewSet):
         serializer = ReviewValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Get validated data
-        text = serializer.validated_data.get("text")
-        stars = serializer.validated_data.get("stars")
-        product = serializer.validated_data.get("product")
-
-        # Create review
-        review = Review.objects.create(text=text, stars=stars, product=product)
+        review = Review.objects.create(
+            text=serializer.validated_data.get("text"),
+            stars=serializer.validated_data.get("stars"),
+            product=serializer.validated_data.get("product"),
+        )
 
         return Response(
-            data=ReviewSerializer(review).data, status=status.HTTP_201_CREATED
+            data=ReviewSerializer(review).data,
+            status=status.HTTP_201_CREATED,
         )
 
     def update(self, request, *args, **kwargs):
         review = self.get_object()
+
         serializer = ReviewValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -165,10 +176,14 @@ class ReviewViewSet(ModelViewSet):
 class ProductWithReviewsAPIView(APIView):
     def get(self, request):
         paginator = CustomPagination()
-        products = (
-            Product.objects.select_related("category").prefetch_related("reviews").all()
-        )
-        result_page = paginator.paginate_queryset(products, request)
 
+        products = (
+            Product.objects.select_related("category")
+            .prefetch_related("reviews")
+            .all()
+        )
+
+        result_page = paginator.paginate_queryset(products, request)
         serializer = ProductWithReviewsSerializer(result_page, many=True)
+
         return paginator.get_paginated_response(serializer.data)
