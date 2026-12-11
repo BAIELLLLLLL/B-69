@@ -9,7 +9,7 @@ class CustomUserAdmin(UserAdmin):
     list_display = ("id", "email", "is_active", "is_staff", "is_superuser")
     ordering = ("email",)
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email", "password, birthdate")}),
         (
             "Permissions",
             {

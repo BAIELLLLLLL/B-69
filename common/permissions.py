@@ -1,12 +1,13 @@
+
 from datetime import timedelta
 
 from django.utils import timezone
-from rest_framework.permissions import SAFE_METHODS, BasePermission
+from rest_framework.permissions import BasePermission, SAFE_METHODS
 
 
 class IsOwner(BasePermission):
+
     def has_permission(self, request, view):
-        # Staff users are handled by IsModerator and must not create products.
         return (
             request.user
             and request.user.is_authenticated
@@ -18,6 +19,7 @@ class IsOwner(BasePermission):
 
 
 class IsAnonymous(BasePermission):
+
     def has_permission(self, request, view):
         return request.method in SAFE_METHODS
 
@@ -45,6 +47,7 @@ class IsModerator(BasePermission):
 
 
 class CanEdit(BasePermission):
+
     def has_object_permission(self, request, view, obj):
         time_passed = timezone.now() - obj.created_at
         return time_passed <= timedelta(minutes=10)
